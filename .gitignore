@@ -1,0 +1,22 @@
+# Robot Framework output
+results/
+log.html
+report.html
+output.xml
+selenium-screenshot-*.png
+
+# Petstore app runner
+app/node_modules/
+app/petstore/
+app/db.json
+
+# Python
+__pycache__/
+.venv/
+venv/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+*:Zone.Identifier
