@@ -8,7 +8,7 @@ ${petname4_edit}        s
 ${petstatus4_edit}      of stock
 
 # API
-${pet_name}             my pet name test
+${api_name_prefix}      my pet name test
 ${dog_name}             my pet name test+1
 ${id_dog}               1000
 ${dog_name_b}           Bobbi

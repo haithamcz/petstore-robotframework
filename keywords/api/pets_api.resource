@@ -64,9 +64,9 @@ Pet Body
     RETURN    ${pet}
 
 Ingest test data "${number_pets}"
-    [Documentation]    Adds pets with ids 1..number_pets, named "${pet_name}+<id>".
+    [Documentation]    Adds pets with ids 1..number_pets, named "${api_name_prefix}+<id>".
     FOR    ${index}    IN RANGE    1    ${number_pets} + 1
-        ${pet}=    Pet Body    ${index}    ${pet_name}+${index}    Available
+        ${pet}=    Pet Body    ${index}    ${api_name_prefix}+${index}    Available
         POST On Session    petstore    /api/pets    json=${pet}
     END
     Log    ${number_pets} pets loaded
