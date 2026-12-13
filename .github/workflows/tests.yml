@@ -1,0 +1,65 @@
+name: Robot Framework tests
+
+on:
+  push:
+    branches: [acceptancetests, main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: pip
+
+      - name: Install Robot Framework and libraries
+        run: pip install -r requirements.txt
+
+      - name: Start the Petstore app
+        run: |
+          ./app/start-petstore.sh > app.log 2>&1 &
+          for i in $(seq 1 90); do
+            if curl -sf http://localhost:3000/api/pets > /dev/null; then
+              echo "Petstore is up"; exit 0
+            fi
+            sleep 2
+          done
+          echo "Petstore did not start:"; cat app.log; exit 1
+
+      # Google Chrome is preinstalled on GitHub's Ubuntu runners; Selenium Manager fetches the driver.
+      - name: API and web tests (desktop size)
+        run: >
+          robot --outputdir results/desktop --name "Petstore (desktop)"
+          --variable HEADLESS:True --skiponfailure known-issue
+          testcases
+
+      - name: Web tests (small screen, 412px wide)
+        if: ${{ !cancelled() }}
+        run: >
+          robot --outputdir results/small-screen --name "Petstore (412px)"
+          --variable HEADLESS:True --variable WIDTH:412 --variable HEIGHT:915
+          --skiponfailure known-issue
+          testcases/web
+
+      - name: Upload reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: robot-results
+          path: |
+            results/
+            app.log

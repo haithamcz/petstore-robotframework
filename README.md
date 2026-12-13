@@ -1,56 +1,89 @@
-# petstore-robotframework-test
-Api and Web selenium tests to test pet store application to ensure DoD
-- The website is responsive and all features work on small screens (> 400px width)
-- run on supported browser is Chrome (latest version)
+# petstore-robotframework
 
-### Test pre requisites 
-    -   python installed version Python 2.7.10
-    -   PIP installed https://pip.pypa.io/en/stable/installing/
-    -   robotframework installation instruciton https://github.com/robotframework/robotframework/blob/master/INSTALL.rst
-        -- required robotframework library
-            robotframework-selenium2library==1.8.0
-            robotframework-requests==0.4.7
-            requests==2.18.1
-    -   Chrome installed latest
-    -   Chrome driver http://chromedriver.chromium.org/downloads and added to system environment path
-    
-     
+[![Robot Framework tests](https://github.com/haithamcz/petstore-robotframework/actions/workflows/tests.yml/badge.svg)](https://github.com/haithamcz/petstore-robotframework/actions/workflows/tests.yml)
 
-## API tests
-CRUD tests to cover pet store api/pets https://github.com/ace-study-group/assignment-qa/blob/master/assignment/USER-STORIES.md
+API and web acceptance tests for the [Petstore demo app](https://github.com/ace-study-group/assignment-qa),
+written with Robot Framework in Given/When/Then style. Each test is named after the user story and acceptance
+criterion it covers ([user stories and Definition of Done](https://github.com/ace-study-group/assignment-qa/blob/master/assignment/USER-STORIES.md)).
 
-## Web tests
-Collection of tests to cover UI user stories DoD defined https://github.com/ace-study-group/assignment-qa/blob/master/assignment/USER-STORIES.md
+## Tech stack
 
+| Tool                         | Version |
+|------------------------------|---------|
+| Python                       | 3.10+   |
+| Robot Framework              | 7.5.1   |
+| SeleniumLibrary              | 6.9.0   |
+| RequestsLibrary              | 0.9.7   |
+| Node.js (to run the app)     | 20+     |
 
-####  Test design
-The tests are designed to run independent from each other.
-Tests are the start will clear out the environment from any previous test data to ensure test consistency, <b>please be careful running them against your internal environment.</b>
-### Running the tests
-To run the tests in terminal navigate to api or web test cases folder for example api tests (petstore/testcases/api)  and type: <pre><code>robot api_tests.robot </code></pre>
-The test will run and generate test report in petstore/testcases/api (you can generate test report to different directory by adding --d to the run command)
-The tests should be able to ingest test data and clean up the DB after they execute
-For API test all tests should pass however UI tests some of the tests would fail
-and that will require further actions and team discussion.
+## Setup
 
-The Web test were executed on full resolution and on against 400 resolution.
-The windows resolution could be override by changing default width/height parameter in test configuration  
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+```
 
-### Test Structure and naming
-Test case naming, I used similar names to the corresponding US name to keep close mapping between tests and user stories acceptance criteria 
+Google Chrome must be installed. Selenium Manager downloads a matching ChromeDriver automatically.
 
-Test structure:-
+## Running the app under test
 
-        -- /resources test config, data, web page methods, locators, common methods
-        --/reports
-        
-## Test Notes
--   Some of the acceptance criteria where not possible to automate, like the <b>location of current date</b> in US01
--   Two of the web test cases will fail 
-    
-    * <b>US01_DisplayCurrentDate</b> (due to date banner background is not set to black) 
-    * <b>US03_Mandatory_Fields_Check</b> I set some checks for required fields on text input for pet name/status
-        and it seems to be those fields are not set to be required because you can create a pet without name and status
+```bash
+app/start-petstore.sh
+```
 
+This clones the app at a pinned commit, bundles its front end and serves it on http://localhost:3000.
+The original app was built for Node 6 with Grunt and PhantomJS, which no longer install, so the script builds
+the same front-end code with current Browserify and serves it with json-server, using the app's own routes and
+data. Leave it running in its own terminal.
 
- 
+## Running the tests
+
+```bash
+robot --outputdir results testcases                                      # everything, visible browser
+robot --outputdir results --variable HEADLESS:True testcases             # headless
+robot --outputdir results testcases/api                                  # API tests only
+robot --outputdir results --variable WIDTH:412 --variable HEIGHT:915 testcases/web   # small screen
+robot --outputdir results --variable BROWSER:firefox testcases/web       # Firefox
+robot --outputdir results --skiponfailure known-issue testcases          # as CI runs them
+```
+
+Open `results/report.html` or `results/log.html` for the results. The log includes screenshots of failures.
+
+**The tests delete all pets at the start and end of each suite**, so each run starts from a known state.
+Don't run them against an environment whose data you want to keep.
+
+## Test design
+
+`testcases/` contains the test suites:
+- `api/api_tests.robot`: CRUD tests for US05 (REST API): list, get by id, create, update, delete, including 404 cases.
+- `web/web_uitests.robot`: UI tests for US01 to US04: banner date, a 100-pet list loading in under 2 seconds,
+  creating pets with the mouse and the keyboard, keyboard accessibility, and inline editing.
+
+`keywords/` holds the user keywords the tests are written in:
+- `api/pets_api.resource`: API requests, assertions and test-data helpers (RequestsLibrary).
+- `web/browser.resource`: browser start-up (headless option, window size).
+- `web/home_page.resource`: page keywords, worded to match the acceptance criteria.
+- `web/locators.resource`: all locators in one place.
+
+`resources/` holds the configuration and test data:
+- `config.resource`: URL, browser, headless and window size. Override any of them with `--variable`.
+- `test_data.resource`: test data.
+
+## Known issues in the app
+
+Two acceptance criteria fail because of real defects in the app. Those tests are tagged `known-issue` and CI runs
+with `--skiponfailure known-issue`, so they show as **skipped** with the reason, rather than failing the build.
+If a defect is fixed, the test passes and shows as passed.
+
+- **US01_BannerBackgroundIsBlack**: the banner background is `rgb(51, 51, 51)`, not black.
+- **US03_Mandatory_Fields_Check**: a pet can be created with an empty name and status; no "required" message appears.
+
+Some criteria can't be automated meaningfully, for example the exact on-screen position of the date in US01.
+
+## CI
+
+GitHub Actions starts the app, then runs:
+1. All API and web tests at desktop size.
+2. The web tests again at 412×915, for the small-screen requirement in the Definition of Done.
+
+The Robot reports and the app log are uploaded as the `robot-results` artifact.
